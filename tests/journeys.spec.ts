@@ -27,7 +27,7 @@ test("policy, card, action, Hindi and privacy",async({page})=>{
  const errors:string[]=[];
  page.on("pageerror",error=>errors.push(error.message));
  if(info.project.name==="mobile")await page.setViewportSize({width:320,height:720});
- for(const path of ["/","/onboarding","/dashboard","/responsibilities","/simulator","/agent","/policy-decoder","/family-card","/action-plan","/learn","/settings","/presentation"]){
+ for(const path of ["/","/onboarding","/dashboard","/responsibilities","/simulator","/cash-bridge","/agent","/policy-decoder","/family-card","/action-plan","/learn","/settings","/presentation"]){
   const response=await page.goto(path);
   expect(response?.status(),path).toBe(200);
   await expect(page.getByRole("main").or(page.locator(".landing"))).toBeVisible();

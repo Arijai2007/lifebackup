@@ -48,22 +48,26 @@ export function calculate(p: Profile) {
   let remaining = resources-loans, support = 0, failed = remaining < 0, supportCost = 0, goalsCost = 0;
   const byId: Record<string,number> = {};
   const timeline = Array.from({length:horizon+1},(_,m)=>{
-    let due = 0;
+    let due = 0, nominalDue = 0;
     for(const r of p.responsibilities) {
       const fraction = Math.max(0,Math.min(m,(r.start+r.years)*12)-Math.max(m-1,r.start*12));
-      const value = netMonthly(r)*fraction*(advanced?(1+(r.inflation??p.inflation)/100)**(m/12):1)/discount(m);
+      const payment = netMonthly(r)*fraction*(advanced?(1+(r.inflation??p.inflation)/100)**(m/12):1);
+      const value = payment/discount(m);
+      nominalDue+=payment;
       byId[r.id]=(byId[r.id]??0)+value;
       due+=value;
       supportCost+=value;
     }
     for(const g of p.goals.filter(g=>Math.ceil(g.years*12)===m)){
-      const value = g.cost*(advanced&&!g.future?(1+g.inflation/100)**g.years:1)/discount(g.years*12);
+      const payment = g.cost*(advanced&&!g.future?(1+g.inflation/100)**g.years:1);
+      const value = payment/discount(g.years*12);
+      nominalDue+=payment;
       byId[g.id]=value; due+=value; goalsCost+=value;
     }
     remaining-=due;
     if(remaining < -1e-7) failed=true;
     if(!failed) support=m;
-    return {month:m,remaining:Math.max(0,remaining),due};
+    return {month:m,remaining:Math.max(0,remaining),due,nominalDue};
   });
   const requirement = supportCost+goalsCost+loans;
   return {requirement,resources,gap:Math.max(0,requirement-resources),excess:Math.max(0,resources-requirement),coverage:requirement?Math.min(Number.MAX_VALUE,resources/requirement*100):null,support,horizon,covered:!failed,uncertain:p.employer===null,unresolvedEmis,loans,supportCost,goalsCost,timeline,monthly,byId,cashShort:Math.max(0,loans-p.savings-p.investments)};

@@ -20,6 +20,7 @@ pnpm start
 
 - `src/lib/finance.ts` owns validation, demo data, funding gaps and scheduled cash flows.
 - `src/lib/simulation.ts` creates isolated job scenarios and comparisons.
+- `src/lib/cash-bridge.ts` estimates household cash shortfalls under assumed delays, partial payouts and optional investment access.
 - `src/lib/agent.ts` handles guided Aira, and `src/app/api/aira` handles optional AI wording.
 - `src/lib/policy.ts` extracts labeled policy text with page citations.
 - `src/components` contains the client application and browser-backed workspace.
@@ -32,6 +33,10 @@ The frontend uses Next.js App Router, strict TypeScript, React, CSS, Lucide, Rec
 The simple model adds monthly commitments multiplied by their entered durations, net immediate liabilities after loan-cover offsets, and entered goals. Available protection combines accessible cash and investments with entered life cover. The gap is the positive remainder; any surplus is shown separately. The chart caps coverage at 100%, while the underlying ratio is uncapped. Unknown employer cover is excluded and labeled provisional.
 
 The advanced model grows monthly commitments by inflation and discounts each scheduled value by the assumed return. Goals are inflated only if entered in today’s rupees and discounted at the goal date. The support timeline reserves immediate liabilities and then deducts each month’s commitments and scheduled goals in present-value terms. Cash-shortfall disclosure excludes pending insurance payouts. Entries that are already included in a loan or covered by a separate policy should not be entered twice.
+
+## Household Cash Bridge
+
+Open **Cash Bridge** from the dashboard. Enter savings your household could access immediately, pick a payout delay and share, and review the first shortfall and the largest amount needed before receipts. The figures estimate cash timing under selected assumptions. They are separate from the long-term protection gap. Cash receipts are modeled at month end, after payments. The downloadable CSV contains the selected payment and receipt schedule.
 
 ## Deployment
 
