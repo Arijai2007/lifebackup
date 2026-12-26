@@ -38,6 +38,12 @@ The advanced model grows monthly commitments by inflation and discounts each sch
 
 Open **Cash Bridge** from the dashboard. Enter savings your household could access immediately, pick a payout delay and share, and review the first shortfall and the largest amount needed before receipts. The figures estimate cash timing under selected assumptions. They are separate from the long-term protection gap. Cash receipts are modeled at month end, after payments. The downloadable CSV contains the selected payment and receipt schedule.
 
+## Family readiness and pilot study
+
+The Family Readiness Drill turns a profile into source-verification and household practice steps. Self-reported progress follows the profile in browser storage and resets when the profile changes. The private handoff omits names, contacts and policy identifiers. Users can explicitly attach a captured, labeled Cash Bridge scenario.
+
+The facilitated pilot uses fictional scenarios and an opt-in before/after comprehension exercise. It records only anonymous counts in the open tab after a facilitator explicitly adds a completed session. Leaving or reloading the page clears the counts. See [the pilot protocol](PILOT.md) for suggested observation and reporting criteria.
+
 ## Deployment
 
 Import the repository in Vercel, select Next.js and deploy. No environment variables are required for the guided demo. Set `OPENAI_API_KEY` and optionally `OPENAI_MODEL` for server-side AI. The opt-in request sends only an educational topic category. Financial numbers come from deterministic calculations. The guided assistant continues working when no provider is configured. Entered policy facts and the insurer’s actual contract determine which employer benefits apply. An overlap scenario uses only the larger known benefit until combined eligibility is verified.

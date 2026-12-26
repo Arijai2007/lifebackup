@@ -12,9 +12,11 @@ import { CardPreview,FamilyCard,PolicyDecoder } from "./documents";
 import { ActionPlan,Learn,Settings } from "./planning";
 import { guided } from "../lib/agent";
 import { CashBridge } from "./cash-bridge";
+import { Readiness } from "./readiness";
+import { Pilot } from "./pilot";
 import { job } from "../lib/simulation";
 const nav=[
-  ["dashboard","Dashboard","डैशबोर्ड",LayoutDashboard],["responsibilities","Responsibility Map","ज़िम्मेदारियाँ",GitBranch],["simulator","Life Switch","जीवन बदलाव",BriefcaseBusiness],["cash-bridge","Cash Bridge","नकदी योजना",CalendarClock],["agent","Aira","आइरा",Sparkles],["policy-decoder","Policy Decoder","पॉलिसी डिकोडर",ScanText],["family-card","Family Backup Card","परिवार कार्ड",WalletCards],["action-plan","Action Plan","कार्य योजना",ClipboardList],["learn","Learn","सीखें",BookOpen],["settings","Settings","सेटिंग्स",Gear]
+  ["dashboard","Dashboard","डैशबोर्ड",LayoutDashboard],["responsibilities","Responsibility Map","ज़िम्मेदारियाँ",GitBranch],["simulator","Life Switch","जीवन बदलाव",BriefcaseBusiness],["cash-bridge","Cash Bridge","नकदी योजना",CalendarClock],["agent","Aira","आइरा",Sparkles],["policy-decoder","Policy Decoder","पॉलिसी डिकोडर",ScanText],["family-card","Family Backup Card","परिवार कार्ड",WalletCards],["readiness","Family Drill","परिवार अभ्यास",ClipboardList],["action-plan","Action Plan","कार्य योजना",ClipboardList],["learn","Learn","सीखें",BookOpen],["settings","Settings","सेटिंग्स",Gear]
 ] as const;
 export function Portal({section}:{section:string}){
   const {state,patch,demo}=useWorkspace();
@@ -25,7 +27,7 @@ export function Portal({section}:{section:string}){
   const current=nav.find(([id])=>id===section);
   const demoSelect=<select aria-label="Demo profile" value={p?.demo??""} onChange={e=>{if(e.target.value)demo(e.target.value);}}><option value="" disabled>Demo profiles</option>{Object.entries(demos).map(([id,d])=><option key={id} value={id}>{d.name} · fictional</option>)}</select>;
   const navLinks=nav.map(([id,en,h,Icon])=><Link href={"/"+id} key={id} aria-current={section===id?"page":undefined} title={hi?h:en} onClick={()=>setMenu("")}><Icon size={19}/><span>{hi?h:en}</span></Link>);
-  const requires=["dashboard","responsibilities","simulator","cash-bridge","action-plan"].includes(section);
+  const requires=["dashboard","responsibilities","simulator","cash-bridge","readiness","action-plan"].includes(section);
   let page;
   if(requires&&!p)page=<div className="panel empty-state"><span className="tile-icon"><LayoutDashboard/></span><h2>Start with a protection profile</h2><p>Explore a fictional profile or set up your own financial snapshot.</p><div className="row"><button className="btn" onClick={()=>demo("aarav")}>Try live demo <ArrowRight size={16}/></button><Link className="btn secondary" href="/onboarding">Start my assessment</Link></div></div>;
   else if(section==="onboarding")page=<Onboarding/>;
@@ -33,6 +35,8 @@ export function Portal({section}:{section:string}){
   else if(section==="responsibilities"&&p)page=<ResponsibilityMap profile={p} onChange={profile=>patch({profile,scenario:null})}/>;
   else if(section==="simulator"&&p)page=<Simulator key={p.demo??"personal"} profile={p}/>;
   else if(section==="cash-bridge"&&p)page=<CashBridge key={p.demo??"personal"} profile={p} scenario={state.scenario}/>;
+  else if(section==="readiness"&&p)page=<Readiness key={p.demo??"personal"} profile={p}/>;
+  else if(section==="pilot")page=<Pilot/>;
   else if(section==="agent")page=<Agent/>;
   else if(section==="policy-decoder")page=<PolicyDecoder/>;
   else if(section==="family-card")page=<FamilyCard/>;
@@ -61,5 +65,5 @@ function Presentation(){
   {scene===8&&<div className="panel"><Sparkles/><p>{guided("switch job",p,q).text}</p></div>}
   {scene===9&&<div className="panel"><h3>Verify both employers’ coverage dates.</h3><p>Confirm the replacement death benefit and discuss the remaining estimate with an authorized professional.</p></div>}
   {scene===10&&<CardPreview data={{"Preferred name":"Aarav","Policy document location":"Private family folder","Nomination review status":"Review requested"}}/>}
-  {scene===11&&<h2>Back up the people who count on you.</h2>}</section><div className="row presentation-controls"><button className="btn secondary" disabled={!scene} onClick={()=>setScene(scene-1)}>Previous</button><button className="btn" disabled={scene===11} onClick={()=>setScene(scene+1)}>Next</button><button className="btn secondary" onClick={()=>{setScene(0);setSwitched(false);setMapProfile(demos.aarav);}}>Restart</button><button className="btn secondary" onClick={()=>{if(scene===11){setScene(0);setPlay(true);}else setPlay(!play);}}>{play&&scene!==11?"Pause":"Autoplay"}</button><div className="meter"><span style={{width:(scene+1)/12*100+"%"}}/></div></div></main>;
+  {scene===11&&<><h2>Back up the people who count on you.</h2><Link className="btn secondary" href="/pilot">Run the facilitated exercise</Link></>}</section><div className="row presentation-controls"><button className="btn secondary" disabled={!scene} onClick={()=>setScene(scene-1)}>Previous</button><button className="btn" disabled={scene===11} onClick={()=>setScene(scene+1)}>Next</button><button className="btn secondary" onClick={()=>{setScene(0);setSwitched(false);setMapProfile(demos.aarav);}}>Restart</button><button className="btn secondary" onClick={()=>{if(scene===11){setScene(0);setPlay(true);}else setPlay(!play);}}>{play&&scene!==11?"Pause":"Autoplay"}</button><div className="meter"><span style={{width:(scene+1)/12*100+"%"}}/></div></div></main>;
 }

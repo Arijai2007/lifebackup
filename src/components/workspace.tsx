@@ -1,11 +1,12 @@
 "use client";
 import { createContext,useContext,useSyncExternalStore } from "react";
 import { Profile,demos,profileSchema } from "../lib/finance";
+import type { BridgeHandoff,Review } from "../lib/readiness";
 export type Saved = {id:string; name:string; profile:Profile};
 export type Message = {who:string; text:string};
 export type Task = {id:string; title:string; date?:string; done?:boolean};
-type State = {profile:Profile|null; scenario:Profile|null; draft:Profile|null; saved:Saved[]; messages:Message[]; tasks:Task[]; card:Record<string,string>; locale:"en"|"hi"; persistent:boolean; notices:boolean};
-const initial:State={profile:null,scenario:null,draft:null,saved:[],messages:[],tasks:[],card:{},locale:"en",persistent:false,notices:true};
+type State = {profile:Profile|null; scenario:Profile|null; draft:Profile|null; saved:Saved[]; messages:Message[]; tasks:Task[]; card:Record<string,string>; review:Review; bridgeHandoff:BridgeHandoff|null; locale:"en"|"hi"; persistent:boolean; notices:boolean};
+const initial:State={profile:null,scenario:null,draft:null,saved:[],messages:[],tasks:[],card:{},review:{},bridgeHandoff:null,locale:"en",persistent:false,notices:true};
 let current=initial;
 let loaded=false;
 const key="lifebackup-v1";
@@ -70,7 +71,7 @@ function subscribe(fn:()=>void){
 const Context=createContext({state:initial,patch:(_values:Partial<State>)=>{void _values;},demo:(_id:string)=>{void _id;},clear:()=>{},finishReply:(_pending:Message[],_reply:Message)=>{void _pending;void _reply;}});
 export function Workspace({children}:{children:React.ReactNode}){
   const state=useSyncExternalStore(subscribe,()=>current,()=>initial);
-  return <Context.Provider value={{state,patch:values=>update({...current,...values}),demo:id=>update({...current,profile:structuredClone(demos[id]),draft:null,scenario:null,saved:[],messages:[],tasks:[],card:{}}),clear,finishReply:(pending,reply)=>{if(current.messages===pending)update({...current,messages:[...pending,reply]});}}}>{children}</Context.Provider>;
+  return <Context.Provider value={{state,patch:values=>{const changed=values.profile!==undefined&&values.profile!==current.profile;update({...current,...(changed?{review:{},bridgeHandoff:null}:{}),...values});},demo:id=>update({...current,profile:structuredClone(demos[id]),draft:null,scenario:null,saved:[],messages:[],tasks:[],card:{},review:{},bridgeHandoff:null}),clear,finishReply:(pending,reply)=>{if(current.messages===pending)update({...current,messages:[...pending,reply]});}}}>{children}</Context.Provider>;
 }
 export function useWorkspace(){return useContext(Context);}
 export function download(name:string,content:string,type="text/plain"){

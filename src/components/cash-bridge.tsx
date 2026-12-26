@@ -6,7 +6,7 @@ import { ArrowDownToLine, CalendarClock, CircleHelp } from "lucide-react";
 import { cashBridge,bridgeDefaults,type BridgeAssumptions } from "../lib/cash-bridge";
 import { inr,type Profile } from "../lib/finance";
 import { Check,Choice,Head,Num,Pair } from "./ui";
-import { download } from "./workspace";
+import { download,useWorkspace } from "./workspace";
 
 const monthLabel=(month:number)=>month===0?"At the start":"Month "+month;
 const presets=[
@@ -21,6 +21,7 @@ export function CashBridge({profile,scenario}:{profile:Profile;scenario:Profile|
 }
 
 function BridgeCalculator({profile,hypothetical}:{profile:Profile;hypothetical:boolean}) {
+  const {patch}=useWorkspace();
   const [assumptions,setAssumptions]=useState(()=>bridgeDefaults(profile));
   const edit=(patch:Partial<BridgeAssumptions>)=>setAssumptions(current=>({...current,...patch}));
   const result=cashBridge(profile,assumptions);
@@ -76,7 +77,7 @@ function BridgeCalculator({profile,hypothetical}:{profile:Profile;hypothetical:b
             {result.knownLifeCover>0&&<li>Ask the insurer about its claims process and put the document location on your Family Backup Card.</li>}
             {!anyCommitments&&<li>Review the estimate if you take on someone’s financial support or a new obligation.</li>}
           </ol>
-          <div className="row"><Link href="/family-card" className="btn secondary">Open Family Backup Card</Link><button className="btn secondary" onClick={exportPlan}><ArrowDownToLine size={17}/> Download cash-flow plan</button></div>
+          <div className="row"><Link href="/readiness" className="btn secondary" onClick={()=>patch({bridgeHandoff:{assumptions:{...assumptions,payoutPercent:result.knownLifeCover?assumptions.payoutPercent:0},peak:result.peak,firstShortfall:result.firstShortfall,basis:hypothetical?"scenario":"profile"}})}>Take estimate to family drill</Link><button className="btn secondary" onClick={exportPlan}><ArrowDownToLine size={17}/> Download cash-flow plan</button></div>
         </div>
       </section>
     </div>
