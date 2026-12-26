@@ -35,10 +35,10 @@ The advanced model grows monthly commitments by inflation and discounts each sch
 
 ## Deployment
 
-Import the repository in Vercel, select Next.js and deploy. No environment variables are required for the guided demo. Set `OPENAI_API_KEY` and optionally `OPENAI_MODEL` for server-side AI. The opt-in request sends only an educational topic category. Financial numbers come from deterministic calculations. The guided assistant continues working when no provider is configured.
+Import the repository in Vercel, select Next.js and deploy. No environment variables are required for the guided demo. Set `OPENAI_API_KEY` and optionally `OPENAI_MODEL` for server-side AI. The opt-in request sends only an educational topic category. Financial numbers come from deterministic calculations. The guided assistant continues working when no provider is configured. Entered policy facts and the insurer’s actual contract determine which employer benefits apply. An overlap scenario uses only the larger known benefit until combined eligibility is verified.
 
 For a static deployment, set `STATIC_EXPORT=1` and run `pnpm build`. Set `APP_BASE_PATH` to the site’s subdirectory if needed. Publish the `out` directory. Static hosting uses the guided assistant.
 
 ## Prototype limits
 
-No authentication or database is configured. Hindi covers navigation and selected headings. Policy extraction is based on labeled text, requires review and does not include OCR. The optional AI integration adds educational wording to guided responses. Production use would require broader localization, policy extraction validation, privacy and accessibility audits, and independently reviewed financial assumptions.
+No authentication or database is configured. Hindi covers navigation and selected headings. Policy extraction is based on labeled text, requires review and does not include OCR. The optional AI integration selects an allowlisted educational follow-up. It cannot write financial figures or recommendation text. Production use would require broader localization, policy extraction validation, privacy and accessibility audits, and independently reviewed financial assumptions.

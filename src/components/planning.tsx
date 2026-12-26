@@ -6,7 +6,7 @@ import { Head,Text,Check,Choice,Breakdown } from "./ui";
 import { download,useWorkspace } from "./workspace";
 const defaultTasks=[
   ["verify","Verify employer life cover","Verify now","Confirm the applicable death benefit and check when your employer’s policy ends."],
-  ["debts","Review outstanding obligations","Verify now","Check balances, loan insurance, and whether an EMI was counted twice."],
+  ["debts","Review outstanding obligations","Verify now","Check balances and loan insurance. Link any EMI already included in family support to the relevant contribution."],
   ["nominee","Check nomination details","Review soon","Confirm details using the insurer’s official process."],
   ["card","Create a Family Backup Card","Review soon","Give a trusted person a private way to find policy documents."],
   ["review","Review after a major milestone","Future milestones","Revisit your needs after a job switch, new loan or change in family responsibilities."],
@@ -15,7 +15,7 @@ const defaultTasks=[
 export function ActionPlan({profile:p}:{profile:Profile}){
   const {state,patch}=useWorkspace();const [title,setTitle]=useState("");
   const r=calculate(p);
-  const rows=[...defaultTasks.filter(([id])=>id!=="debts"||r.loans>0),...(r.gap>0?[["gap","Discuss the protection gap","Review soon",`${inr(r.gap)} is uncovered under this estimate. Consider reviewing the assumptions with an authorized professional.`]]:[]),...state.tasks.filter(t=>t.id.startsWith("custom-")).map(t=>[t.id,t.title,"Future milestones","Your custom review task."])];
+  const rows=[...defaultTasks.filter(([id])=>(id!=="debts"||r.loans>0)&&(id!=="verify"||p.employer!==0)&&(id!=="nominee"&&id!=="card"||p.personal+p.other+(p.employer??0)>0)),...(r.gap>0?[["gap","Discuss the protection gap","Review soon",`${inr(r.gap)} is uncovered under this estimate. Consider reviewing the assumptions with an authorized professional.`]]:[]),...state.tasks.filter(t=>t.id.startsWith("custom-")).map(t=>[t.id,t.title,"Future milestones","Your custom review task."])];
   function change(id:string,taskTitle:string,values:{done?:boolean;date?:string}){
     const task=state.tasks.find(t=>t.id===id);
     patch({tasks:[...state.tasks.filter(t=>t.id!==id),{id,title:taskTitle,...task,...values}]});

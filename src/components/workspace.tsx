@@ -1,6 +1,6 @@
 "use client";
 import { createContext,useContext,useSyncExternalStore } from "react";
-import { Profile,demos } from "../lib/finance";
+import { Profile,demos,profileSchema } from "../lib/finance";
 export type Saved = {id:string; name:string; profile:Profile};
 export type Message = {who:string; text:string};
 export type Task = {id:string; title:string; date?:string; done?:boolean};
@@ -9,29 +9,68 @@ const initial:State={profile:null,scenario:null,draft:null,saved:[],messages:[],
 let current=initial;
 let loaded=false;
 const key="lifebackup-v1";
+const deletionKey=key+"-cleared";
+let deletionStamp:string|null=null;
+function notify(){listeners.forEach(fn=>fn());}
+function discardSession(){try{sessionStorage.removeItem(key);sessionStorage.removeItem(deletionKey);}catch{}}
+function onDeletion(e:StorageEvent){
+  if(e.key!==deletionKey)return;
+  deletionStamp=e.newValue;
+  current=initial;
+  discardSession();
+  notify();
+}
 const listeners=new Set<()=>void>();
 function update(next:State){
+  const wasPersistent=current.persistent;
   current=next;
   try {
-    sessionStorage.setItem(key,JSON.stringify(next));
-    if(next.persistent) localStorage.setItem(key,JSON.stringify(next));
-    else localStorage.removeItem(key);
-    if(next===initial) sessionStorage.removeItem(key);
+    if(next===initial) discardSession();
+    else {
+      sessionStorage.setItem(key,JSON.stringify(next));
+      sessionStorage.setItem(deletionKey,deletionStamp??"");
+    }
   } catch {}
-  listeners.forEach(fn=>fn());
+  try {
+    if(next.persistent) localStorage.setItem(key,JSON.stringify(next));
+    else if(next===initial||wasPersistent) localStorage.removeItem(key);
+  } catch {}
+  notify();
+}
+function clear(){
+  discardSession();
+  try {
+    deletionStamp=crypto.randomUUID();
+    localStorage.removeItem(key);
+    localStorage.setItem(deletionKey,deletionStamp);
+  }catch{}
+  update(initial);
 }
 function subscribe(fn:()=>void){
   listeners.add(fn);
   if(!loaded){
     loaded=true;
-    try{const stored=sessionStorage.getItem(key)??localStorage.getItem(key);if(stored) current={...initial,...JSON.parse(stored)};}catch{}
+    let persistent:string|null=null;
+    try {deletionStamp=localStorage.getItem(deletionKey);persistent=localStorage.getItem(key);}catch{}
+    let session:string|null=null;
+    try{
+      if((sessionStorage.getItem(deletionKey)||null)===deletionStamp)session=sessionStorage.getItem(key);
+      else discardSession();
+    }catch{}
+    try{
+      const raw=JSON.parse(session??persistent??"null");
+      if(raw&&typeof raw==="object"){
+        current={...initial,...raw,profile:profileSchema.safeParse(raw.profile).data??null,scenario:profileSchema.safeParse(raw.scenario).data??null,saved:Array.isArray(raw.saved)?raw.saved.filter((x:Saved)=>x&&profileSchema.safeParse(x.profile).success):[]};
+      }
+    }catch{}
+    window.addEventListener("storage",onDeletion);
   }
   return ()=>{listeners.delete(fn);};
 }
-const Context=createContext({state:initial,patch:(_values:Partial<State>)=>{void _values;},demo:(_id:string)=>{void _id;},clear:()=>{}});
+const Context=createContext({state:initial,patch:(_values:Partial<State>)=>{void _values;},demo:(_id:string)=>{void _id;},clear:()=>{},finishReply:(_pending:Message[],_reply:Message)=>{void _pending;void _reply;}});
 export function Workspace({children}:{children:React.ReactNode}){
   const state=useSyncExternalStore(subscribe,()=>current,()=>initial);
-  return <Context.Provider value={{state,patch:values=>update({...current,...values}),demo:id=>update({...current,profile:structuredClone(demos[id]),draft:null,scenario:null,saved:[],messages:[],tasks:[],card:{}}),clear:()=>update(initial)}}>{children}</Context.Provider>;
+  return <Context.Provider value={{state,patch:values=>update({...current,...values}),demo:id=>update({...current,profile:structuredClone(demos[id]),draft:null,scenario:null,saved:[],messages:[],tasks:[],card:{}}),clear,finishReply:(pending,reply)=>{if(current.messages===pending)update({...current,messages:[...pending,reply]});}}}>{children}</Context.Provider>;
 }
 export function useWorkspace(){return useContext(Context);}
 export function download(name:string,content:string,type="text/plain"){

@@ -3,7 +3,7 @@ import { z } from "zod";
 export const money = z.number().finite().min(0).max(1e10);
 const rate = z.number().finite().min(-50).max(50);
 export const responsibility = z.object({ id: z.string(), label: z.string().min(1).max(100), monthly: money, years: z.number().min(0).max(60), start: z.number().min(0).max(60), inflation: rate.optional() });
-export const liability = z.object({ id: z.string(), label: z.string().min(1).max(100), balance: money, insured: money, include: money, emiIncluded: z.boolean(), monthlyEmi: money });
+export const liability = z.object({ id: z.string(), label: z.string().min(1).max(100), balance: money, insured: money, include: money, emiIncluded: z.boolean(), monthlyEmi: money, emiResponsibilityId: z.string().optional() });
 export const goal = z.object({ id: z.string(), label: z.string().min(1).max(100), cost: money, years: z.number().min(0).max(60), inflation: rate, future: z.boolean() });
 export const profileSchema = z.object({
   name: z.string().min(1).max(60), age: z.number().int().min(18).max(120), occupation: z.string().max(100),
@@ -31,14 +31,27 @@ export function calculate(p: Profile) {
   const horizon = Math.ceil(Math.max(0,...p.responsibilities.map(r=>(r.start+r.years)*12),...p.goals.map(g=>g.years*12)));
   const discount = (m:number) => advanced ? (1+p.returns/100)**(m/12) : 1;
   const resources = p.savings+p.investments+p.personal+(p.employer??0)+p.other;
-  const monthly = p.responsibilities.filter(r=>r.start===0&&r.years>0).reduce((sum,r)=>sum+r.monthly,0);
+  const confirmedEmis = new Map<string,number>();
+  const unresolvedEmis: string[] = [];
+  for (const liability of p.liabilities) {
+    if (!liability.emiResponsibilityId || !liability.monthlyEmi) continue;
+    const r = p.responsibilities.find(item=>item.id===liability.emiResponsibilityId);
+    const credited = confirmedEmis.get(liability.emiResponsibilityId)??0;
+    if (!r || netLoan(liability)+liability.insured<liability.balance || credited+liability.monthlyEmi>r.monthly) {
+      unresolvedEmis.push(liability.label);
+      continue;
+    }
+    confirmedEmis.set(r.id,credited+liability.monthlyEmi);
+  }
+  const netMonthly = (r: Responsibility) => r.monthly-(confirmedEmis.get(r.id)??0);
+  const monthly = p.responsibilities.filter(r=>r.start===0&&r.years>0).reduce((sum,r)=>sum+netMonthly(r),0);
   let remaining = resources-loans, support = 0, failed = remaining < 0, supportCost = 0, goalsCost = 0;
   const byId: Record<string,number> = {};
   const timeline = Array.from({length:horizon+1},(_,m)=>{
     let due = 0;
     for(const r of p.responsibilities) {
       const fraction = Math.max(0,Math.min(m,(r.start+r.years)*12)-Math.max(m-1,r.start*12));
-      const value = r.monthly*fraction*(advanced?(1+(r.inflation??p.inflation)/100)**(m/12):1)/discount(m);
+      const value = netMonthly(r)*fraction*(advanced?(1+(r.inflation??p.inflation)/100)**(m/12):1)/discount(m);
       byId[r.id]=(byId[r.id]??0)+value;
       due+=value;
       supportCost+=value;
@@ -53,9 +66,9 @@ export function calculate(p: Profile) {
     return {month:m,remaining:Math.max(0,remaining),due};
   });
   const requirement = supportCost+goalsCost+loans;
-  return {requirement,resources,gap:Math.max(0,requirement-resources),excess:Math.max(0,resources-requirement),coverage:requirement?resources/requirement*100:null,support,horizon,covered:!failed,uncertain:p.employer===null,loans,supportCost,goalsCost,timeline,monthly,byId,cashShort:Math.max(0,loans-p.savings-p.investments)};
+  return {requirement,resources,gap:Math.max(0,requirement-resources),excess:Math.max(0,resources-requirement),coverage:requirement?Math.min(Number.MAX_VALUE,resources/requirement*100):null,support,horizon,covered:!failed,uncertain:p.employer===null,unresolvedEmis,loans,supportCost,goalsCost,timeline,monthly,byId,cashShort:Math.max(0,loans-p.savings-p.investments)};
 }
-export const supportText = (r: ReturnType<typeof calculate>)=>r.requirement===0?"No identified requirement":r.covered?"All entered commitments covered for the selected period.":r.support+" complete months";
+export const supportText = (r: ReturnType<typeof calculate>)=>r.requirement===0?"No identified requirement":r.covered?"All entered commitments covered for the selected period.":r.support+" complete calendar months";
 export function explanation(p:Profile) {
   const r=calculate(p);
   return (r.requirement===0?"No immediate income-replacement requirement was identified from the information entered.":`The estimated protection gap is ${inr(r.gap)}. Entered commitments total ${inr(r.requirement)} and available resources total ${inr(r.resources)}. Estimated support: ${supportText(r)}.`)+(r.uncertain?" Provisional: unverified employer cover is excluded.":"");
