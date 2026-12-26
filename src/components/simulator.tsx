@@ -1,0 +1,61 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowRight,BriefcaseBusiness,House,Heart,UserRoundPlus,TrendingUp,ClipboardCheck,SlidersHorizontal,Laptop,RotateCcw,Sparkles } from "lucide-react";
+import { Profile,inr,calculate,supportText,uid,demos } from "../lib/finance";
+import { events,Event,job,comparison } from "../lib/simulation";
+import { Head,Num,Check,Pair,Breakdown,Choice,Text } from "./ui";
+import { pdf,useWorkspace } from "./workspace";
+import { Records } from "./profile";
+
+export function Compare({before:p,after:q}:{before:Profile;after:Profile}){
+  const {before,after,delta,percent}=comparison(p,q),salary=p.income?Math.round((q.income-p.income)/p.income*100):0;
+  const rows=[["Monthly salary",inr(p.income),inr(q.income)],["Financial requirement",inr(before.requirement),inr(after.requirement)],["Employer life cover",p.employer===null?"Unknown":inr(p.employer),q.employer===null?"Unknown":inr(q.employer)],["Personal life cover",inr(p.personal),inr(q.personal)],["Estimated support",before.covered?supportText(before):before.support+" mo",after.covered?supportText(after):after.support+" mo"]];
+  const max=Math.max(1,before.gap,after.gap);
+  return <div className="panel comparison"><div className="eyebrow">LIVE COMPARISON</div><h2>Estimated protection gap</h2><div className="gap-read"><div><small>BEFORE</small><strong>{inr(before.gap)}</strong></div><ArrowRight/><div><small>AFTER</small><strong key={after.gap}>{inr(after.gap)}</strong></div></div><div className="barpair"><div><i style={{width:100*before.gap/max+"%"}}/></div><div><i style={{width:100*after.gap/max+"%"}}/></div></div><p className={delta>0?"notice":"positive"} aria-live="polite">{salary===40&&percent===100?"Your salary increased by 40%, but your estimated protection gap doubled.":delta===0?"No change in the estimated gap.":`Estimated gap ${delta>0?"increases":"decreases"} by ${inr(Math.abs(delta))}${percent===null?"":` (${Math.abs(percent).toFixed(0)}%)`}.`}</p>{(p.employer??0)>(q.employer??0)&&<p>Employer life cover is assumed to fall by {inr((p.employer??0)-(q.employer??0))}. Verify the dates and benefits with both employers.</p>}{(before.uncertain||after.uncertain)&&<p>Provisional. Unknown employer cover is excluded.</p>}<div className="comp-row comp-label"><span>FINANCIAL DETAIL</span><span>BEFORE</span><span>AFTER</span></div>{rows.map(([label,a,b])=><div className="comp-row" key={label}><span>{label}</span><strong>{a}</strong><strong>{b}</strong></div>)}</div>;
+}
+const glyphs=[BriefcaseBusiness,Laptop,House,Heart,UserRoundPlus,TrendingUp,ClipboardCheck,SlidersHorizontal];
+const iso = (days:number)=>new Date(Date.now()+days*86400000).toISOString().slice(0,10);
+export function Simulator({profile:p}:{profile:Profile}){
+  const {state,patch,demo}=useWorkspace();
+  const [event,setEvent]=useState<Event>("Switch job"),[base,setBase]=useState(p),[replacement,setReplacement]=useState(0),[carry,setCarry]=useState(p.continues),[ends,setEnds]=useState(iso(0)),[starts,setStarts]=useState(iso(30)),[leave,setLeave]=useState(iso(0)),[confirm,setConfirm]=useState(false),[name,setName]=useState(""),[compareSaved,setCompareSaved]=useState(false),[notice,setNotice]=useState(""),[low,setLow]=useState(0),[high,setHigh]=useState(0),[property,setProperty]=useState(0),[deposit,setDeposit]=useState(0),[partner,setPartner]=useState(0),[shared,setShared]=useState(0),[education,setEducation]=useState(0);
+  const defaultJob=(b:Profile)=>job(b,b.demo==="aarav"?70000:Math.round(b.income*1.4),0,b.continues);
+  const q=state.scenario??defaultJob(base);
+  const edit=(v:Partial<Profile>)=>patch({scenario:{...q,...v}});
+  const eventIsJob=event==="Switch job"||event==="Freelance";
+  const updateJob=(income:number,repl:number,keep:boolean)=>{patch({scenario:job({...q,employer:base.employer},income,repl,keep)});};
+  function choose(next:Event,combine=false){
+    const b=combine?q:base;
+    let updated={...b};
+    setEvent(next);setReplacement(0);setCarry(b.continues);setConfirm(false);setNotice("");
+    if(next==="Switch job")updated=defaultJob(b);
+    if(next==="Freelance")updated={...job(b,b.income,0,b.continues),employment:"Freelancer",stability:"Irregular"};
+    if(next==="Salary hike")updated={...b,income:Math.round(b.income*1.4)};
+    if(next==="Buy a house")updated={...b,liabilities:[...b.liabilities,{id:uid(),label:"New home loan",balance:0,include:0,insured:0,emiIncluded:false,monthlyEmi:0}]};
+    if(next==="Have a child")updated={...b,responsibilities:[...b.responsibilities,{id:uid(),label:"Child support",monthly:5000,years:18,start:0}],goals:[...b.goals,{id:uid(),label:"Child education",cost:0,years:18,inflation:b.inflation,future:false}]};
+    patch({scenario:updated});
+  }
+  function house(price:number,down:number){
+    const balance=Math.max(0,price-down);
+    edit({liabilities:q.liabilities.map(l=>l.label==="New home loan"?{...l,balance,include:balance}:l)});
+  }
+  function marriage(net:number){
+    const prior=q.responsibilities.filter(r=>r.id!=="scenario-marriage");
+    edit({responsibilities:net>0?[...prior,{id:"scenario-marriage",label:"Additional shared contribution",monthly:net,start:0,years:10}]:prior});
+  }
+  const between={...q,employer:carry||ends>leave?base.employer:0};
+  const preStart={...q,employer:0};
+  const apply=()=>{patch({profile:q,scenario:null});setBase(q);setEvent("Custom event");patch({scenario:q});setConfirm(false);setNotice("Scenario applied to your profile.");};
+  return <><Head tag="LIFE SWITCH SIMULATOR" title="One decision can change your financial picture." description="Test a what-if without changing the profile you started with."/><div className="events">{events.map((item,i)=>{const Icon=glyphs[i];return <button className={event===item?"active":""} aria-pressed={event===item} key={item} onClick={()=>choose(item)}><Icon size={20}/>{item}</button>;})}</div>
+  <div className="grid sim-grid"><div className="panel scenario-inputs"><div className="row between"><h3>{event}</h3><button className="icon" title="Reset scenario" aria-label="Reset scenario" onClick={()=>choose(event)}><RotateCcw size={18}/></button></div>
+  {eventIsJob&&<><Pair label="Current monthly salary" value={inr(base.income)}/><Pair label="Current employer cover" value={base.employer===null?"Unknown":inr(base.employer)}/><Num label={event==="Freelance"?"Expected average monthly income (₹)":"New monthly salary (₹)"} value={q.income} onChange={income=>updateJob(income,replacement,carry)}/><label className="field">Adjust salary<input type="range" min={0} max={Math.max(150000,q.income)} step={1000} value={q.income} onChange={e=>updateJob(Number(e.target.value),replacement,carry)}/></label><Num label="Replacement employer cover (₹)" value={replacement} onChange={n=>{setReplacement(n);updateJob(q.income,n,carry);}}/><Check label="Previous life cover continues after joining" checked={carry} onChange={v=>{setCarry(v);updateJob(q.income,replacement,v);}}/>{event==="Switch job"&&<div className="grid two">{[["Leave current job",leave,setLeave],["Old cover ends",ends,setEnds],["New cover starts",starts,setStarts]].map(([label,value,set])=><label className="field" key={String(label)}>{String(label)}<input type="date" value={String(value)} onChange={e=>(set as (s:string)=>void)(e.target.value)}/></label>)}</div>}{event==="Freelance"&&<><Num label="Minimum monthly income (₹)" value={low} onChange={setLow}/><Num label="Maximum monthly income (₹)" value={high} onChange={setHigh}/><p className="subtle">{high&&low>high?"Minimum exceeds maximum.":"Income variability describes cash flow. Life cover applies to eligible death claims."}</p></>}</>}
+  {event==="Buy a house"&&<><Num label="Property value (₹)" value={property} onChange={v=>{setProperty(v);house(v,deposit);}}/><Num label="Down payment (₹)" value={deposit} onChange={v=>{setDeposit(v);house(property,v);}}/></>}
+  {event==="Get married"&&<><Num label="Partner contribution (₹/month)" value={partner} onChange={v=>{setPartner(v);marriage(Math.max(0,shared-v));}}/><Num label="Additional shared expenses (₹/month)" value={shared} onChange={v=>{setShared(v);marriage(Math.max(0,v-partner));}}/><p className="subtle">Only the uncovered share is included as support. Edit its illustrative ten-year duration below.</p></>}
+  {(event==="Salary hike"||event==="Custom event")&&<><Num label="New monthly income (₹)" value={q.income} onChange={income=>edit({income})}/><Num label="Employer life cover (₹)" value={q.employer??0} onChange={employer=>edit({employer})}/></>}
+  {event==="Have a child"&&<Num label="Existing accessible education savings (₹)" value={education} onChange={v=>{edit({savings:Math.max(0,q.savings-education+v)});setEducation(v);}}/>}
+  <Num label="Personal life cover (₹)" value={q.personal} onChange={personal=>edit({personal})}/><Num label="Accessible savings (₹)" value={q.savings} onChange={savings=>edit({savings})}/>
+  <details open={["Buy a house","Have a child","Get married","Complete a commitment"].includes(event)}><summary>Edit scenario commitments</summary>{(["responsibilities","liabilities","goals"] as const).map(kind=><div className="topspace" key={kind}><Records profile={q} kind={kind} onChange={scenario=>patch({scenario})}/></div>)}</details>
+  <details><summary>Combine with another event</summary><Choice label="Add life event" value="Select an event" options={["Select an event",...events]} onChange={item=>item!=="Select an event"&&choose(item as Event,true)}/></details></div>
+  <div className="stack"><Compare before={base} after={q}/>{event==="Switch job"&&starts>leave&&!carry&&<div className="panel"><h3>Coverage transition</h3><Pair label="Before leaving" value={inr(calculate(base).gap)}/><Pair label="Immediately after leaving" value={inr(calculate(between).gap)}/>{ends>leave&&ends<starts&&<Pair label="After old cover ends, before new cover starts" value={inr(calculate(preStart).gap)}/>}<Pair label="After replacement cover begins" value={inr(calculate(q).gap)}/></div>}<div className="panel row"><Link href="/agent" onClick={()=>patch({scenario:q})} className="btn"><Sparkles size={16}/> Ask Aira about this change</Link><button className="btn secondary" onClick={()=>void pdf("scenario-comparison","Life Switch comparison",[`Before gap: ${inr(calculate(base).gap)}`,`After gap: ${inr(calculate(q).gap)}`,`Before income: ${inr(base.income)}`,`After income: ${inr(q.income)}`,`After available resources: ${inr(calculate(q).resources)}`,`After financial requirement: ${inr(calculate(q).requirement)}`,supportText(calculate(q))])}>Download comparison</button></div></div></div>
+  <div className="panel"><h3>Save and compare scenarios</h3><div className="row"><Text label="Scenario name" value={name} onChange={setName}/><button className="btn secondary" onClick={()=>{patch({saved:[...state.saved,{id:uid(),name:name.trim()||event,profile:q}]});setName("");setNotice("Scenario saved.");}}>Save scenario</button><button className="btn secondary" disabled={!state.saved.length} onClick={()=>setCompareSaved(!compareSaved)}>Compare scenarios</button></div>{compareSaved&&state.saved.map(s=><div className="pair" key={s.id}><span>{s.name} · {inr(s.profile.income)}/mo</span><strong>{inr(calculate(s.profile).gap)}</strong><button className="linkbtn" onClick={()=>{setEvent("Custom event");patch({scenario:s.profile});}}>Open</button><button className="linkbtn" onClick={()=>patch({saved:state.saved.filter(item=>item.id!==s.id)})}>Remove</button></div>)}<div className="row form-footer"><button className="btn" onClick={()=>setConfirm(true)}>Apply changes to profile</button>{p.demo&&<button className="btn secondary" onClick={()=>{demo(p.demo!);setBase(demos[p.demo!]);setEvent("Switch job");setCarry(demos[p.demo!].continues);setReplacement(0);setNotice("Original demo restored.");}}>Reset demo profile</button>}</div>{confirm&&<div className="notice row" role="group" aria-label="Confirm profile changes">Replace your confirmed financial profile with this scenario?<button className="btn btn-sm" onClick={apply}>Confirm changes</button><button className="btn secondary btn-sm" onClick={()=>setConfirm(false)}>Cancel</button></div>}{notice&&<p role="status">{notice}</p>}</div><Breakdown profile={q}/></>;
+}
